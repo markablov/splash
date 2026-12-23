@@ -75,7 +75,10 @@ jobs:
           cat "$check/release.json"
           "$check/python/bin/python3" -B -s "$check/install/launcher.py" --version \
             | tee /dev/stderr | grep -qx "Splash $RELEASE_VERSION"
-          shasum -a 256 -c "dist/$ARCHIVE.sha256"
+          # package.py writes a bare hash + newline, not a `shasum -c` line.
+          want=$(tr -d '[:space:]' < "dist/$ARCHIVE.sha256")
+          got=$(shasum -a 256 "dist/$ARCHIVE" | awk '{print $1}')
+          [ "$want" = "$got" ] || { echo "checksum mismatch"; exit 1; }
       - name: Publish as a Release in this fork
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
