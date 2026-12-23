@@ -1,0 +1,90 @@
+name: Build ANE fix 1.9.1-m1-ane195 (#195)
+
+# Personal fork build: paperniuk/splash#195 fix commit 47652778
+# ("keep Muse Glimmer's Neural Engine program within what the compiler
+# takes on Apple7/8") is on m1 but has no release yet. This builds the full
+# runtime archive (`make package`) on a hosted Apple Silicon runner and
+# publishes it as a Release in this fork, so the Mac needs no Xcode.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ane195
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  RELEASE_VERSION: "1.9.1-m1-ane195"
+  ARCHIVE: "splash-1.9.1-m1-ane195-arm64-macos26.tar.gz"
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Homebrew/actions/setup-homebrew@d482da0e602890d3160aade42e72c8556103bf04
+      - name: Select the newest released Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|rc|release_candidate' | sort -V | tail -n 1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+      - name: Install the Metal toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Install Python 3.13
+        run: brew install python@3.13
+      - name: Build the runtime archive (fix 47652778 on m1)
+        run: |
+          git merge-base --is-ancestor 476527781a384590326d9668e8d9f405a8df4251 HEAD \
+            || { echo "fix commit 47652778 is not in HEAD"; exit 1; }
+          make -j"$(sysctl -n hw.ncpu)" package \
+            RELEASE_VERSION="$RELEASE_VERSION" \
+            PYTHON_CANDIDATES="$(brew --prefix python@3.13)/bin/python3.13"
+          ls -lh "dist/$ARCHIVE" "dist/$ARCHIVE.sha256"
+      - name: Verify the archive contents and staged runtime
+        run: |
+          set -eu
+          for entry in \
+            "splash-$RELEASE_VERSION-arm64-macos26/release.json" \
+            "splash-$RELEASE_VERSION-arm64-macos26/engine/splash" \
+            "splash-$RELEASE_VERSION-arm64-macos26/engine/splash.metallib" \
+            "splash-$RELEASE_VERSION-arm64-macos26/install/launcher.py"; do
+            tar -tzf "dist/$ARCHIVE" | grep -qx "$entry" || { echo "missing $entry"; exit 1; }
+          done
+          check=$(mktemp -d)
+          tar -xzf "dist/$ARCHIVE" -C "$check" --strip-components 1
+          cat "$check/release.json"
+          "$check/python/bin/python3" -B -s "$check/install/launcher.py" --version \
+            | tee /dev/stderr | grep -qx "Splash $RELEASE_VERSION"
+          shasum -a 256 -c "dist/$ARCHIVE.sha256"
+      - name: Publish as a Release in this fork
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release delete "$RELEASE_VERSION" --yes --cleanup-tag || true
+          fi
+          gh release create "$RELEASE_VERSION" \
+            --title "Splash $RELEASE_VERSION (ANE fix for paperniuk/splash#195)" \
+            --notes "Built from m1 (includes fix 47652778: keep Muse Glimmer's Neural Engine program within the 255 input/output limit the ANE compiler takes on Apple7/8, so automatic calibration no longer fails with ANECCompile() FAILED). Install on the Mac with:
+
+          \`\`\`sh
+          curl -fsSL https://github.com/markablov/splash/releases/download/$RELEASE_VERSION/install-ane195.sh | sh
+          \`\`\`
+
+          Then stop the running server and start Muse Glimmer once with \`--recalibrate-ane\` (see the install script's output); later starts reuse the stored calibration." \
+            "dist/$ARCHIVE" "dist/$ARCHIVE.sha256" install-ane195.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: splash-1.9.1-m1-ane195
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          retention-days: 30
