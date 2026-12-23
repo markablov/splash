@@ -19,9 +19,9 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: build-ane195
-  cancel-in-progress: false
+# No concurrency group on purpose: macOS runner queues cancel a job still
+# unassigned after ~15 minutes, so parallel attempts are fired and the first
+# to land is kept (the rest are cancelled by hand).
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
