@@ -31,10 +31,10 @@ env:
 
 jobs:
   build:
-    # macOS 26 arm64 pool (upstream's m1-ci runs there). The xcode-27 pool
-    # assigned a runner only once in five attempts on 2026-12-23; both pools
-    # cancel jobs still unassigned after ~15 minutes, so retries are expected.
-    runs-on: macos-26
+    # macOS 26 arm64 image via the -latest label (upstream's m1-ci pins
+    # macos-26; both pools cancel jobs still unassigned after ~15 minutes,
+    # so retries are expected).
+    runs-on: macos-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
