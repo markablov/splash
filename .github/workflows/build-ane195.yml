@@ -7,6 +7,14 @@ name: Build ANE fix 1.9.1-m1-ane195 (#195)
 # publishes it as a Release in this fork, so the Mac needs no Xcode.
 on:
   workflow_dispatch:
+  # A push touching this file or the installer also builds, so a fix can be
+  # re-queued by committing anything to either (runner queues cancel jobs
+  # still unassigned after 15 minutes, so retries are expected).
+  push:
+    branches: [m1]
+    paths:
+      - .github/workflows/build-ane195.yml
+      - install-ane195.sh
 
 permissions:
   contents: write
