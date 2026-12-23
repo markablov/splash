@@ -23,7 +23,10 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    # macos-26 (3-core M1, macOS 26) jobs queued out twice (cancelled after
+    # 15 min unassigned) on 2026-12-23; the macOS 27 / Xcode 27 arm64 pool
+    # builds the same -mmacosx-version-min=26.4 target.
+    runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
