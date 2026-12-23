@@ -31,10 +31,9 @@ env:
 
 jobs:
   build:
-    # macOS 26 arm64 image via the -latest label (upstream's m1-ci pins
-    # macos-26; both pools cancel jobs still unassigned after ~15 minutes,
-    # so retries are expected).
-    runs-on: macos-latest
+    # macOS 26 arm64 pool (upstream's m1-ci pins this label; jobs still
+    # unassigned expire after ~30 minutes, so retries are expected).
+    runs-on: macos-26
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
